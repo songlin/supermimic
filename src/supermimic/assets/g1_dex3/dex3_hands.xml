@@ -26,23 +26,23 @@
   <worldbody>
     <body name="left_hand_palm_link" pos="0.0415 0.003 0">
       <geom pos="-2.63678e-16 -1.12757e-17 -1.21973e-19" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_palm_link"/>
-      <geom name="left_hand_palm_collision" size="0.04335 0.0208672 0.0438968" pos="0.04335 0.000549028 8.90142e-07" type="box" density="0"/>
+      <geom name="left_hand_palm_collision" size="0.04335 0.0208672 0.0438968" pos="0.04335 0.000549028 8.90142e-07" type="box" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
       <site name="left_palm" size="0.01" pos="0.0385 -0.003 0"/>
       <body name="left_hand_thumb_0_link" pos="0.0255 0 0">
         <inertial pos="-0.000884246 -0.00863407 0.000944293" quat="0.462991 0.643965 -0.460173 0.398986" mass="0.0862366" diaginertia="1.6546e-05 1.60058e-05 1.43741e-05"/>
         <joint name="left_hand_thumb_0_joint" range="-1.0472 1.0472" damping="0.05" frictionloss="0.1" axis="0 1 0"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_thumb_0_link"/>
-        <geom name="left_hand_thumb_0_collision" size="0.0154756" pos="-0.000316669 -0.0139364 0" density="0"/>
+        <geom name="left_hand_thumb_0_collision" size="0.0154756" pos="-0.000316669 -0.0139364 0" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="left_hand_thumb_1_link" pos="-0.0025 -0.0193 0">
           <inertial pos="-0.000827888 -0.0354744 -0.0003809" quat="0.685598 0.705471 -0.15207 0.0956069" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
           <joint name="left_hand_thumb_1_joint" range="-0.724312 1.0472" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_thumb_1_link"/>
-          <geom name="left_hand_thumb_1_collision" size="0.0164202 0.0145812" pos="0.0115691 -0.0232548 -0.000667538" quat="0.711828 0.70131 0.0382702 0" type="capsule" density="0"/>
+          <geom name="left_hand_thumb_1_collision" size="0.0164202 0.0145812" pos="0.0115691 -0.0232548 -0.000667538" quat="0.711828 0.70131 0.0382702 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
           <body name="left_hand_thumb_2_link" pos="0 -0.0458 0">
             <inertial pos="-0.00171735 -0.0262819 0.000107789" quat="0.703174 0.710977 -0.00017564 -0.00766553" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
             <joint name="left_hand_thumb_2_joint" range="0 1.74533" damping="0.05" frictionloss="0.1"/>
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_thumb_2_link"/>
-            <geom name="left_hand_thumb_2_collision" size="0.0132826 0.0161092" pos="0.000210959 -0.022516 -0.000179916" quat="0.711329 0.702729 0.0135216 0" type="capsule" density="0"/>
+            <geom name="left_hand_thumb_2_collision" size="0.0132826 0.0161092" pos="0.000210959 -0.022516 -0.000179916" quat="0.711329 0.702729 0.0135216 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
           </body>
         </body>
       </body>
@@ -50,46 +50,46 @@
         <inertial pos="0.0354744 0.000827888 0.0003809" quat="0.391313 0.552395 0.417187 0.606373" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
         <joint name="left_hand_middle_0_joint" range="-1.5708 0" damping="0.05" frictionloss="0.1"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_middle_0_link"/>
-        <geom name="left_hand_middle_0_collision" size="0.0164202 0.0145812" pos="0.0232548 -0.0115691 0.000667538" quat="0.711828 -0.0382702 -0.70131 0" type="capsule" density="0"/>
+        <geom name="left_hand_middle_0_collision" size="0.0164202 0.0145812" pos="0.0232548 -0.0115691 0.000667538" quat="0.711828 -0.0382702 -0.70131 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="left_hand_middle_1_link" pos="0.0458 0 0">
           <inertial pos="0.0262819 0.00171735 -0.000107789" quat="0.502612 0.491799 0.502639 0.502861" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
           <joint name="left_hand_middle_1_joint" range="-1.74533 0" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_middle_1_link"/>
-          <geom name="left_hand_middle_1_collision" size="0.0132826 0.0161092" pos="0.022516 -0.000210959 0.000179916" quat="0.711329 -0.0135216 -0.702729 0" type="capsule" density="0"/>
+          <geom name="left_hand_middle_1_collision" size="0.0132826 0.0161092" pos="0.022516 -0.000210959 0.000179916" quat="0.711329 -0.0135216 -0.702729 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         </body>
       </body>
       <body name="left_hand_index_0_link" pos="0.0777 0.0016 0.0285">
         <inertial pos="0.0354744 0.000827888 0.0003809" quat="0.391313 0.552395 0.417187 0.606373" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
         <joint name="left_hand_index_0_joint" range="-1.5708 0" damping="0.05" frictionloss="0.1"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_index_0_link"/>
-        <geom name="left_hand_index_0_collision" size="0.0164202 0.0145812" pos="0.0232548 -0.0115691 0.000667538" quat="0.711828 -0.0382702 -0.70131 0" type="capsule" density="0"/>
+        <geom name="left_hand_index_0_collision" size="0.0164202 0.0145812" pos="0.0232548 -0.0115691 0.000667538" quat="0.711828 -0.0382702 -0.70131 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="left_hand_index_1_link" pos="0.0458 0 0">
           <inertial pos="0.0262819 0.00171735 -0.000107789" quat="0.502612 0.491799 0.502639 0.502861" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
           <joint name="left_hand_index_1_joint" range="-1.74533 0" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="left_hand_index_1_link"/>
-          <geom name="left_hand_index_1_collision" size="0.0132826 0.0161092" pos="0.022516 -0.000210959 0.000179916" quat="0.711329 -0.0135216 -0.702729 0" type="capsule" density="0"/>
+          <geom name="left_hand_index_1_collision" size="0.0132826 0.0161092" pos="0.022516 -0.000210959 0.000179916" quat="0.711329 -0.0135216 -0.702729 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         </body>
       </body>
     </body>
     <body name="right_hand_palm_link" pos="0.0415 -0.003 0">
       <geom pos="-2.28983e-16 3.25261e-18 1.05032e-19" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_palm_link"/>
-      <geom name="right_hand_palm_collision" size="0.04335 0.0208672 0.0438968" pos="0.04335 -0.000549027 -8.91031e-07" type="box" density="0"/>
+      <geom name="right_hand_palm_collision" size="0.04335 0.0208672 0.0438968" pos="0.04335 -0.000549027 -8.91031e-07" type="box" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
       <site name="right_palm" size="0.01" pos="0.0385 0.003 0"/>
       <body name="right_hand_thumb_0_link" pos="0.0255 0 0">
         <inertial pos="-0.000884246 0.00863407 0.000944293" quat="0.643965 0.462991 -0.398986 0.460173" mass="0.0862366" diaginertia="1.6546e-05 1.60058e-05 1.43741e-05"/>
         <joint name="right_hand_thumb_0_joint" range="-1.0472 1.0472" damping="0.05" frictionloss="0.1" axis="0 1 0"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_thumb_0_link"/>
-        <geom name="right_hand_thumb_0_collision" size="0.0154756" pos="-0.000316669 0.0139364 0" density="0"/>
+        <geom name="right_hand_thumb_0_collision" size="0.0154756" pos="-0.000316669 0.0139364 0" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="right_hand_thumb_1_link" pos="-0.0025 0.0193 0">
           <inertial pos="-0.000827888 0.0354744 -0.0003809" quat="0.705471 0.685598 -0.0956069 0.15207" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
           <joint name="right_hand_thumb_1_joint" range="-1.0472 0.724312" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_thumb_1_link"/>
-          <geom name="right_hand_thumb_1_collision" size="0.0164202 0.0145812" pos="0.0115691 0.0232548 0.000667538" quat="0.702353 -0.710771 0.0387865 0" type="capsule" density="0"/>
+          <geom name="right_hand_thumb_1_collision" size="0.0164202 0.0145812" pos="0.0115691 0.0232548 0.000667538" quat="0.702353 -0.710771 0.0387865 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
           <body name="right_hand_thumb_2_link" pos="0 0.0458 0">
             <inertial pos="-0.00171735 0.0262819 0.000107789" quat="0.710977 0.703174 0.00766553 0.00017564" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
             <joint name="right_hand_thumb_2_joint" range="-1.74533 0" damping="0.05" frictionloss="0.1"/>
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_thumb_2_link"/>
-            <geom name="right_hand_thumb_2_collision" size="0.0132826 0.0161092" pos="0.000210959 0.022516 0.000179916" quat="0.702859 -0.711197 0.0136846 0" type="capsule" density="0"/>
+            <geom name="right_hand_thumb_2_collision" size="0.0132826 0.0161092" pos="0.000210959 0.022516 0.000179916" quat="0.702859 -0.711197 0.0136846 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
           </body>
         </body>
       </body>
@@ -97,24 +97,24 @@
         <inertial pos="0.0354744 -0.000827888 0.0003809" quat="0.606373 0.417187 0.552395 0.391313" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
         <joint name="right_hand_middle_0_joint" range="0 1.5708" damping="0.05" frictionloss="0.1"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_middle_0_link"/>
-        <geom name="right_hand_middle_0_collision" size="0.0164202 0.0145812" pos="0.0232548 0.0115691 -0.000667538" quat="0.702353 0.0387865 -0.710771 0" type="capsule" density="0"/>
+        <geom name="right_hand_middle_0_collision" size="0.0164202 0.0145812" pos="0.0232548 0.0115691 -0.000667538" quat="0.702353 0.0387865 -0.710771 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="right_hand_middle_1_link" pos="0.0458 0 0">
           <inertial pos="0.0262819 -0.00171735 -0.000107789" quat="0.502861 0.502639 0.491799 0.502612" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
           <joint name="right_hand_middle_1_joint" range="0 1.74533" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_middle_1_link"/>
-          <geom name="right_hand_middle_1_collision" size="0.0132826 0.0161092" pos="0.022516 0.000210959 -0.000179916" quat="0.702859 0.0136846 -0.711197 0" type="capsule" density="0"/>
+          <geom name="right_hand_middle_1_collision" size="0.0132826 0.0161092" pos="0.022516 0.000210959 -0.000179916" quat="0.702859 0.0136846 -0.711197 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         </body>
       </body>
       <body name="right_hand_index_0_link" pos="0.0777 -0.0016 0.0285">
         <inertial pos="0.0354744 -0.000827888 0.0003809" quat="0.606373 0.417187 0.552395 0.391313" mass="0.0588507" diaginertia="1.28514e-05 1.22902e-05 5.9666e-06"/>
         <joint name="right_hand_index_0_joint" range="0 1.5708" damping="0.05" frictionloss="0.1"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_index_0_link"/>
-        <geom name="right_hand_index_0_collision" size="0.0164202 0.0145812" pos="0.0232548 0.0115691 -0.000667538" quat="0.702353 0.0387865 -0.710771 0" type="capsule" density="0"/>
+        <geom name="right_hand_index_0_collision" size="0.0164202 0.0145812" pos="0.0232548 0.0115691 -0.000667538" quat="0.702353 0.0387865 -0.710771 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         <body name="right_hand_index_1_link" pos="0.0458 0 0">
           <inertial pos="0.0262819 -0.00171735 -0.000107789" quat="0.502861 0.502639 0.491799 0.502612" mass="0.0203063" diaginertia="4.61314e-06 3.86645e-06 1.53495e-06"/>
           <joint name="right_hand_index_1_joint" range="0 1.74533" damping="0.05" frictionloss="0.1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" density="0" material="dex3_silver" mesh="right_hand_index_1_link"/>
-          <geom name="right_hand_index_1_collision" size="0.0132826 0.0161092" pos="0.022516 0.000210959 -0.000179916" quat="0.702859 0.0136846 -0.711197 0" type="capsule" density="0"/>
+          <geom name="right_hand_index_1_collision" size="0.0132826 0.0161092" pos="0.022516 0.000210959 -0.000179916" quat="0.702859 0.0136846 -0.711197 0" type="capsule" group="3" rgba="0.2 0.6 0.2 0.3" density="0"/>
         </body>
       </body>
     </body>

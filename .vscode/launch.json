@@ -6,12 +6,91 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/src/supermimic/scripts/train.py",
-      "args": ["SuperMimic-GenCoord-G1", "--runner.run_name", "test"],
+      "args": [
+        "SuperMimic-GenCoord-G1",
+        "--runner.run_name",
+        "test"
+      ],
       "python": "${workspaceFolder}/.venv/bin/python",
       "cwd": "${workspaceFolder}",
-      "env": { "CUDA_VISIBLE_DEVICES": "2" },
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "2"
+      },
       "console": "integratedTerminal",
       "justMyCode": false
+    },
+    {
+      "name": "Train: SuperMimic-GenCoord-G1-Dex3-Banana (GPU 2)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/supermimic/scripts/train.py",
+      "args": [
+        "SuperMimic-GenCoord-G1-Dex3-Banana",
+        "--motion-file",
+        "/hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3/chunk-000/episode_000014.npz",
+        "--num-envs",
+        "64",
+        "--runner.run_name",
+        "test_banana"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "2",
+        "WANDB_MODE": "offline"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Play: SuperMimic-GenCoord-G1-Dex3-Banana (GPU 2, viser)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/supermimic/scripts/play.py",
+      "args": [
+        "SuperMimic-GenCoord-G1-Dex3-Banana",
+        "--wandb-path",
+        "${input:bananaWandbPath}",
+        "--model-version",
+        "${input:bananaModelVersion}",
+        "--motion-file",
+        "/hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3/chunk-000/episode_000014.npz",
+        "--viewer",
+        "viser"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "2"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Play (zero agent): SuperMimic-GenCoord-G1-Dex3-Banana (GPU 3, viser)",
+      "type": "debugpy",
+      "request": "launch",
+      "code": "import sys, supermimic.tasks; from mjlab.scripts.play import main; sys.argv = ['play', 'SuperMimic-GenCoord-G1-Dex3-Banana', '--agent', 'zero', '--motion-file', '/hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3/chunk-000/episode_000014.npz', '--num-envs', '1', '--viewer', 'viser', '--no-terminations', 'True']; main()",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "3"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "bananaWandbPath",
+      "type": "promptString",
+      "description": "W&B run path (entity/project/runs/<id>) of a banana-task run"
+    },
+    {
+      "id": "bananaModelVersion",
+      "type": "promptString",
+      "description": "Checkpoint alias or version (latest, v75, ...)",
+      "default": "latest"
     }
   ]
 }

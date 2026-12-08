@@ -8,7 +8,7 @@ import mjlab.envs.mdp as mdp
 import torch
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
-from mjlab.managers import ObservationGroupCfg, ObservationTermCfg
+from mjlab.managers import EventTermCfg, ObservationGroupCfg, ObservationTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
 from mjlab.tasks.tracking.mdp import MotionCommandCfg
@@ -26,6 +26,7 @@ from supermimic.robots.g1_dex3 import (
   SIDES,
   get_g1_dex3_robot_cfg,
 )
+from supermimic.scenes.loco_pnp_banana import OBJECT_NAMES, scene_entities
 
 _DEFAULT_ASSET_CFG = SceneEntityCfg("robot")
 
@@ -237,6 +238,34 @@ def gencoord_dex3_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   motion_cmd = cfg.commands["motion"]
   assert isinstance(motion_cmd, MotionCommandCfg)
   motion_cmd.body_names = (*motion_cmd.body_names, *DEX3_TRACKED_BODIES)
+  return cfg
+
+
+def gencoord_dex3_banana_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """``gencoord_dex3_env_cfg`` in SIMPLE's banana pick-and-place scene.
+
+  Adds the table (fixed) and the basket and banana (free) at episode 14's layout.
+  The objects are scene only: they are not in the world-model state, goal or
+  reward. See readme.scene.md.
+  """
+  cfg = gencoord_dex3_env_cfg(play=play)
+  cfg.scene.entities.update(scene_entities())
+  # The layout is in world coordinates: every env shares the world frame. Worlds
+  # are separate simulations, so envs cannot touch each other.
+  cfg.scene.env_spacing = 0.0
+
+  # The tracking task has no scene reset: put the free objects back on their
+  # layout pose, at rest, at every reset.
+  for name in OBJECT_NAMES:
+    cfg.events[f"reset_{name}"] = EventTermCfg(
+      func=mdp.reset_root_state_uniform,
+      mode="reset",
+      params={"pose_range": {}, "asset_cfg": SceneEntityCfg(name)},
+    )
+
+  # Basket boxes and banana spheres on the table add many contacts per world.
+  cfg.sim.nconmax = 160
+  cfg.sim.njmax = 800
   return cfg
 
 

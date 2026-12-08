@@ -47,6 +47,10 @@ def _body_frame_verts(model: mujoco.MjModel, geom: int) -> np.ndarray:
   return verts @ rot.reshape(3, 3).T + model.geom_pos[geom]
 
 
+# As mjlab's G1 ``collision`` class: group 3, hidden by the viewers by default.
+_COLLISION_STYLE = {"group": 3, "rgba": (0.2, 0.6, 0.2, 0.3)}
+
+
 def _collision_mesh_geom(model: mujoco.MjModel, body: str, mesh: str) -> int:
   """The geom of ``body`` that renders ``mesh``, a colliding one if there is one
   (thumb_1 collides through a box in the source; its visual mesh is fitted)."""
@@ -109,6 +113,7 @@ def main(
         pos=(lo + hi) / 2,
         size=(hi - lo) / 2,
         density=0,
+        **_COLLISION_STYLE,
       )
     else:
       fromto, radius = _fit_capsule(verts)
@@ -119,6 +124,7 @@ def main(
           pos=fromto[:3],
           size=[radius, 0, 0],
           density=0,
+          **_COLLISION_STYLE,
         )
       else:
         dst.add_geom(
@@ -127,6 +133,7 @@ def main(
           fromto=fromto,
           size=[radius, 0, 0],
           density=0,
+          **_COLLISION_STYLE,
         )
     print(f"  {name}: {'box' if link.endswith('palm_link') else f'r={radius:.4f}'}")
 
