@@ -46,14 +46,21 @@ def download_artifact_cached(artifact: Any) -> Path:
   return Path(path)
 
 
-def download_model_dir(run: Any) -> Path:
-  """Local dir of a run's ``:latest`` model-checkpoint artifact (digest-cached)."""
+def download_model_dir(run: Any, version: str = "latest") -> Path:
+  """Local dir of a run's model-checkpoint artifact (digest-cached).
+
+  ``version`` is an alias such as ``latest`` or a version such as ``v75``.
+  """
   artifact = next(
-    (a for a in run.logged_artifacts() if a.type == "model" and "latest" in a.aliases),
+    (
+      a
+      for a in run.logged_artifacts()
+      if a.type == "model" and (version in a.aliases or a.version == version)
+    ),
     None,
   )
   if artifact is None:
-    raise RuntimeError(f"No 'model' artifact found for run {run.id}")
+    raise RuntimeError(f"No 'model' artifact {version!r} found for run {run.id}")
   return download_artifact_cached(artifact)
 
 

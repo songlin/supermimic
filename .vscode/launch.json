@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Train: SuperMimic-GenCoord-G1 (GPU 2)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/supermimic/scripts/train.py",
+      "args": ["SuperMimic-GenCoord-G1", "--runner.run_name", "test"],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "env": { "CUDA_VISIBLE_DEVICES": "2" },
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ]
+}

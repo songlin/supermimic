@@ -25,6 +25,7 @@ from supermimic.scripts.viewers import (
   SuperMimicViserViewer,
   create_wm_vis_model,
 )
+from supermimic.utils.env_file import load_env_file
 from supermimic.utils.wandb_artifacts import (
   download_artifact_cached,
   download_model_dir,
@@ -40,6 +41,8 @@ class PlayConfig:
   device: str | None = None
   num_steps_rollout: int = 1000000
   viewer: Literal["auto", "native", "viser"] = "viser"
+  model_version: str = "latest"
+  """Checkpoint to load: an alias such as ``latest`` or a version such as ``v75``."""
 
 
 def play(task_id: str, cfg: PlayConfig) -> None:
@@ -49,6 +52,11 @@ def play(task_id: str, cfg: PlayConfig) -> None:
   print(f"[INFO] Loading environment: {task_id}")
   env_cfg = load_env_cfg(task_id, play=True)
   env_cfg.scene.num_envs = 1
+  # Contacts are pooled across worlds (naconmax = nconmax * num_envs). Training's
+  # 4096 envs absorb one env's contact burst; a single env cannot, so a falling
+  # robot overflows the task's nconmax and contacts get dropped.
+  if env_cfg.sim.nconmax is not None:
+    env_cfg.sim.nconmax = max(env_cfg.sim.nconmax, 256)
   env_cfg.observations["actor"].enable_corruption = True
 
   import wandb
@@ -90,7 +98,7 @@ def play(task_id: str, cfg: PlayConfig) -> None:
   representation = wm.representation
   dynamics = wm.dynamics
 
-  model_dir = download_model_dir(run)
+  model_dir = download_model_dir(run, cfg.model_version)
   wm.load_bundle(torch.load(model_dir / "world_model.pt", map_location=device))
   dynamics.eval()
 
@@ -137,6 +145,7 @@ def play(task_id: str, cfg: PlayConfig) -> None:
 
 
 def main() -> None:
+  load_env_file()
   all_tasks = list_tasks()
   chosen_task, remaining_args = tyro.cli(
     tyro.extras.literal_type_from_choices(all_tasks),

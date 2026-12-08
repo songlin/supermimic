@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -49,7 +50,9 @@ ActorCriticCfg = Annotated[
 
 @dataclass
 class SuperMimicRunnerCfg:
-  wandb_project: str = "supermimic"
+  wandb_project: str = field(
+    default_factory=lambda: os.environ.get("WANDB_PROJECT", "supermimic")
+  )
   run_name: str | None = None
   wandb_run_path: str | None = None
   headless: bool = True

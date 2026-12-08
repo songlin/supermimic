@@ -12,12 +12,23 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "mjlab",
+    # CUDA 12 builds: this machine's driver (575, CUDA 12.9) cannot run the
+    # CUDA 13 wheels that torch 2.15 and warp-lang 1.19 ship by default.
+    "torch>=2.14,<2.15",
+    "warp-lang==1.19.0",
     "ruff>=0.14.10",
     "viser>=1.0.24",
 ]
 
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
 [tool.uv.sources]
 mjlab = { path = "../mjlab_research", editable = true }
+torch = { index = "pytorch-cu126", marker = "sys_platform == 'linux'" }
+warp-lang = { url = "https://github.com/NVIDIA/warp/releases/download/v1.19.0/warp_lang-1.19.0+cu12-py3-none-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }
 
 [tool.ruff]
 src = ["src"]

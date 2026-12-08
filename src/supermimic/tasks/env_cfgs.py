@@ -197,6 +197,13 @@ def gencoord_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
   cfg.terminations.pop("ee_body_pos", None)
 
+  # mjlab's tracking caps (iterations=10, ls_iterations=20) leave the solver
+  # unconverged in some worlds every step. 20/50 converges everywhere with the
+  # trained policy at no measured throughput cost (4096 envs: 79k vs 73k
+  # env steps/s).
+  cfg.sim.mujoco.iterations = 20
+  cfg.sim.mujoco.ls_iterations = 50
+
   return cfg
 
 

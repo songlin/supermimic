@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import mjlab.tasks  # noqa: F401
 import tyro
@@ -17,6 +17,7 @@ from supermimic.scripts.train_utils import (
   download_registry_motions,
   setup_device,
 )
+from supermimic.utils.env_file import load_env_file
 
 
 @dataclass
@@ -28,7 +29,11 @@ class TrainConfig:
   num_envs: int = 4096
   device: str | None = None
   registry_name: str | None = "supermimic/wandb-registry-motions/lafan_run1_subject5"
-  motion_file: str | None = None
+  motion_file: str | None = field(
+    default_factory=lambda: os.environ.get("SUPERMIMIC_MOTION_FILE")
+  )
+  """Local motion NPZ(s); skips the W&B registry download. Defaults to
+  $SUPERMIMIC_MOTION_FILE."""
 
   @staticmethod
   def from_task(task_id: str) -> "TrainConfig":
@@ -40,6 +45,7 @@ class TrainConfig:
 
 
 def main() -> None:
+  load_env_file()
   # Parse first argument to choose the task.
   all_tasks = list_tasks()
   chosen_task, remaining_args = tyro.cli(
