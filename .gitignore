@@ -218,3 +218,5 @@ __marimo__/
 **/logs/
 **/wandb/*
 **/artifacts/
+
+.unitree_g1

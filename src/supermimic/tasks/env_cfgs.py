@@ -7,9 +7,11 @@ from typing import cast
 import mjlab.envs.mdp as mdp
 import torch
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.managers import ObservationGroupCfg, ObservationTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
+from mjlab.tasks.tracking.mdp import MotionCommandCfg
 from mjlab.tasks.tracking.mdp.commands import MotionCommand
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
@@ -18,6 +20,11 @@ from supermimic.representations import (
   assemble_anchor_window,
   motion_anchor_window,
   motion_goal_window,
+)
+from supermimic.robots.g1_dex3 import (
+  G1_DEX3_ACTION_SCALE,
+  SIDES,
+  get_g1_dex3_robot_cfg,
 )
 
 _DEFAULT_ASSET_CFG = SceneEntityCfg("robot")
@@ -204,6 +211,32 @@ def gencoord_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.sim.mujoco.iterations = 20
   cfg.sim.mujoco.ls_iterations = 50
 
+  return cfg
+
+
+# Distal links of each Dex3 finger. The tracking reward scores bodies only, so
+# these carry the finger joints into it.
+DEX3_TRACKED_BODIES = tuple(
+  f"{side}_hand_{link}_link"
+  for side in SIDES
+  for link in ("thumb_2", "middle_1", "index_1")
+)
+
+
+def gencoord_dex3_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """``gencoord_env_cfg`` on the G1 with Dex3 hands (43 joints, 43 actions).
+
+  Motions must hold the 43 joints in the robot's order
+  (``scripts/lerobot_to_motion.py --hands``).
+  """
+  cfg = gencoord_env_cfg(play=play)
+  cfg.scene.entities = {"robot": get_g1_dex3_robot_cfg()}
+  joint_pos_action = cfg.actions["joint_pos"]
+  assert isinstance(joint_pos_action, JointPositionActionCfg)
+  joint_pos_action.scale = G1_DEX3_ACTION_SCALE
+  motion_cmd = cfg.commands["motion"]
+  assert isinstance(motion_cmd, MotionCommandCfg)
+  motion_cmd.body_names = (*motion_cmd.body_names, *DEX3_TRACKED_BODIES)
   return cfg
 
 
