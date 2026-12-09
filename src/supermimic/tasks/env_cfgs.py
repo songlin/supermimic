@@ -241,6 +241,18 @@ def gencoord_dex3_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   return cfg
 
 
+def gencoord_dex3_banana_visual_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """``gencoord_dex3_banana_env_cfg`` with the scene objects as display only.
+
+  Table, basket and banana are fixed and collide with nothing: the only contact
+  is robot-ground, as in ``gencoord_dex3_env_cfg``.
+  """
+  cfg = gencoord_dex3_env_cfg(play=play)
+  cfg.scene.entities.update(scene_entities(collide=False))
+  cfg.scene.env_spacing = 0.0
+  return cfg
+
+
 def gencoord_dex3_banana_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   """``gencoord_dex3_env_cfg`` in SIMPLE's banana pick-and-place scene.
 

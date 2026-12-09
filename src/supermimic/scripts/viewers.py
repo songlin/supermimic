@@ -167,6 +167,15 @@ class SuperMimicViewerMixin:
       for geom_id in range(wm_vis_model.ngeom):
         if wm_vis_model.geom_bodyid[geom_id] not in tracked_set:
           wm_vis_model.geom_rgba[geom_id, 3] = 0
+    else:
+      # The world model predicts only the robot. Hide every other entity's
+      # geoms (scene objects, terrain): their ghost qpos is zero, which would
+      # draw free objects at the world origin.
+      free_joints = np.flatnonzero(wm_vis_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)
+      if free_joints.size:
+        robot_root = wm_vis_model.body_rootid[wm_vis_model.jnt_bodyid[free_joints[0]]]
+        other = wm_vis_model.body_rootid[wm_vis_model.geom_bodyid] != robot_root
+        wm_vis_model.geom_rgba[other, 3] = 0
 
     base_env = self.env.unwrapped
     original_vis_callback = base_env.update_visualizers
