@@ -26,6 +26,7 @@ from supermimic.replay_buffer import FieldSpec, ReplayBuffer
 from supermimic.representations import StateRepresentation, create_representation
 from supermimic.runners.exporter import export_actor_as_onnx
 from supermimic.runners.reset_sampling import ReturnSampler, ReturnSamplerCfg
+from supermimic.scene_features import BoxObstacleFeatures
 from supermimic.sim_context import SimContext
 from supermimic.tasks.task_spec import (
   TasksCfg,
@@ -64,6 +65,10 @@ class SuperMimicRunnerCfg:
   history_length: int = 1
   termination_softness: float = 0.05
   dynamics_hidden_dims: tuple[int, ...] = (2048, 2048, 2048)
+  scene_obstacle_geom: str | None = None
+  """Name suffix of a fixed box geom (e.g. ``table_collision_0``). When set, the
+  dynamics also takes the root's pose relative to this box, so it can
+  predict contacts with it (``scene_features.py``). ``None``: scene-blind."""
   wm: WorldModelLearnerCfg = field(default_factory=WorldModelLearnerCfg)
   max_iterations: int = 1000000
   replay_ratio: int = 16
@@ -156,6 +161,11 @@ def build_world_model(
   )
 
   action_scale, action_offset = extract_action_scale_offset(env)
+  scene_features = None
+  if cfg.scene_obstacle_geom is not None:
+    scene_features = BoxObstacleFeatures.from_env(
+      env.unwrapped, cfg.scene_obstacle_geom
+    )
   dynamics = Dynamics(
     representation,
     num_actions,
@@ -163,6 +173,7 @@ def build_world_model(
     action_scale,
     action_offset,
     hidden_dims=cfg.dynamics_hidden_dims,
+    scene_features=scene_features,
   ).to(device)
 
   return WorldModel(

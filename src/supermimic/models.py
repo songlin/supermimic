@@ -59,6 +59,7 @@ class Dynamics(nn.Module):
     action_scale: torch.Tensor,
     action_offset: torch.Tensor,
     hidden_dims: tuple[int, ...],
+    scene_features: nn.Module | None = None,
   ):
     super().__init__()
 
@@ -66,6 +67,10 @@ class Dynamics(nn.Module):
     self.num_actions = num_actions
     self.dt = representation.dt
     self._apply_prediction = representation.apply_prediction
+    # Optional scene-geometry input from the root's world pose (see
+    # ``scene_features.py``); ``None`` keeps the model scene-blind.
+    self.scene_features = scene_features
+    scene_dim = scene_features.output_dim if scene_features is not None else 0
 
     self.register_buffer("action_scale", action_scale.clone())
     self.register_buffer("action_offset", action_offset.clone())
@@ -74,7 +79,7 @@ class Dynamics(nn.Module):
     self.action_normalizer = _CudaGraphNormalization(num_actions)
 
     self.mlp = build_mlp(
-      self.num_rep_state + num_actions + sim_ctx_dim,
+      self.num_rep_state + num_actions + sim_ctx_dim + scene_dim,
       hidden_dims,
       output_dim=representation.prediction_dim,
     )
@@ -92,7 +97,10 @@ class Dynamics(nn.Module):
   ) -> tuple[torch.Tensor, torch.Tensor]:
     state_norm = self.state_normalizer(rep_state)
     action_norm = self.action_normalizer(self.proc(action))
-    x = torch.cat([state_norm, action_norm, sim_ctx], dim=-1)
+    parts = [state_norm, action_norm, sim_ctx]
+    if self.scene_features is not None:
+      parts.append(self.scene_features(aux_state))
+    x = torch.cat(parts, dim=-1)
     with torch.autocast("cuda", torch.bfloat16, enabled=x.is_cuda):
       prediction = self.mlp(x).float()
     return self._apply_prediction(aux_state, rep_state, prediction, self.dt)
