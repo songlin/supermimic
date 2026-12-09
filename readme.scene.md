@@ -16,9 +16,10 @@ for the Dex3 task.
 # Once: scene assets
 uv run src/supermimic/scripts/build_loco_pnp_banana_scene.py
 
-# Train
+# Train (the last flag makes the world model table-aware, see section 3 below)
 uv run src/supermimic/scripts/train.py SuperMimic-GenCoord-G1-Dex3-Banana \
-  --motion-file /hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3/chunk-000/episode_000014.npz
+  --motion-file /hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3/chunk-000/episode_000014.npz \
+  --runner.scene-obstacle-geom table_collision_0
 ```
 
 ## Target layout: episode 14
@@ -136,6 +137,38 @@ unchanged.
 - **Contact buffers:** `nconmax = 160` and `njmax = 800` per world. The robot-only task uses 35 and
   250.
 
+### 3. Table-aware world model: `--runner.scene-obstacle-geom` (`scene_features.py`)
+
+**Problem.** The dynamics input (rep state, action, sim context) does not depend on the root's
+world xy or yaw. So the model can't tell where the table is, and a hand-table contact is a
+force it cannot explain. Run `sa5tqshi`, trained without this fix:
+
+- The world-model state loss is ~15× that of the same task without collisions (`i1pol43p`), and
+  the root-position loss ~55×.
+- The policy gradient through the model ignores the table. The hands press on it (10–20 N, in up
+  to 83% of envs over frames 350–600), and the robot then slides away: root error grows from
+  0.17 m to 1.7 m by the end of the clip.
+
+**Fix.** `BoxObstacleFeatures` appends 5 numbers to the dynamics input, computed from the
+predicted root pose (`aux_state`): the root position in the table-top box's frame (divided by
+0.5 m), and the root heading in that frame (unit xy). With the joint state already in the input,
+this places every body relative to the table, so the model can learn the contact forces. The
+features are differentiable, so the policy gradient now sees the contacts as well. The box pose
+is read from the sim at build time and saved in `world_model.pt`. When
+`scene_obstacle_geom` is `None` (the default), the model is unchanged.
+
+Feeding the hand positions from forward kinematics instead kept the first `torch.compile` of
+the world-model rollout running for over 20 min without finishing, so the root pose is used.
+
+**Result** (run `1mwiy9dq`, same settings as `sa5tqshi` plus the flag):
+
+- Training return (max 50): 46.9 at W&B step 600, where `sa5tqshi` needed ~2,400 steps to reach
+  46.5. It is ~48 by step 2,000 (checkpoint `v20`) and 48.6 at step 26,500.
+- World-model state loss: 0.0004, against 0.0025 for `sa5tqshi`.
+- Replay from frame 0, 256 envs under training randomization: up to 91% of envs touch the table
+  between frames 400 and 750. The root error stays at 0.02–0.05 m, the body error is ~1 cm, and
+  there are no falls.
+
 ## Checks done
 
 - The existing 205 unit tests pass.
@@ -150,6 +183,9 @@ unchanged.
    episode's layout at reset, from its `dr_state_dict`.
 3. **Motion files.** The `motion_dex3/*.npz` files on disk still have the object fields
    (`object_pos_w` and the others) from an earlier `--objects` run. mjlab's loader ignores them.
+4. **Table features assume a fixed table.** The box pose is read once and must be the same in
+   every world (`env_spacing = 0`). Per-episode layouts would need the box pose in the sim
+   context instead.
 
 ## Useful references in simple-rsi
 
