@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
   from supermimic.sim_context import SimContext
 
+from supermimic import scene_object
 from supermimic.utils.analytic_ik import AnalyticIK
 from supermimic.utils.gencoord_helpers import (
   compute_gencoord_state,
@@ -61,11 +62,22 @@ def create_representation(
   decimation: int,
   default_joint_pos: torch.Tensor,
   actor_obs_mode: str,
+  num_objects: int = 0,
 ) -> StateRepresentation:
-  """Create a state representation wired up for training and reward compute."""
+  """Create a state representation wired up for training and reward compute.
+
+  ``num_objects``: free scene objects follow the robot in ``full_state``
+  (``supermimic.scene_object``); gencoord only.
+  """
   if name == "gencoord":
-    num_joints = infer_num_joints_from_state_dim(full_state_dim)
-    rep: StateRepresentation = GenCoordRepresentation(num_joints, default_joint_pos)
+    num_joints = infer_num_joints_from_state_dim(
+      full_state_dim - scene_object.FULL_DIM * num_objects
+    )
+    rep: StateRepresentation = GenCoordRepresentation(
+      num_joints, default_joint_pos, num_objects
+    )
+  elif num_objects:
+    raise ValueError("only the gencoord representation supports a scene object")
   elif name == "maxcoord":
     if full_state_dim % 13 != 0:
       raise ValueError(
@@ -303,6 +315,10 @@ class StateRepresentation(nn.Module, ABC):
     """Resolve env-dependent state needed by the reward and the proprio sensor."""
     self._soft_joint_pos_limits = env.scene["robot"].data.soft_joint_pos_limits[0]
 
+  def robot_rep(self, rep_state: torch.Tensor) -> torch.Tensor:
+    """The robot's part of a rep state (without a scene object's block)."""
+    return rep_state
+
   @abstractmethod
   def joint_state(self, rep_state: torch.Tensor) -> torch.Tensor:
     """``[joint_pos, joint_vel]`` in ``qj`` column order."""
@@ -457,6 +473,9 @@ class GenCoordRepresentation(StateRepresentation):
   Rep state:  [z(1), g_b(3), v_b(3), w_b(3), qj(N), vj(N)]
   Prediction: [Δv_b(3), Δw_b(3), Δvj(N)] — accel-level deltas in the current
   root frame; poses and derived channels are integrated analytically.
+
+  ``num_objects``: one block per scene object follows the robot's in every
+  layout; objects are integrated like the root (``supermimic.scene_object``).
   """
 
   LOSS_WEIGHT_CONFIG = {
@@ -465,12 +484,29 @@ class GenCoordRepresentation(StateRepresentation):
     "joint_vel": "nominal_error_joint_vel",
   }
 
-  def __init__(self, num_joints: int, default_joint_pos: torch.Tensor):
+  def __init__(
+    self, num_joints: int, default_joint_pos: torch.Tensor, num_objects: int = 0
+  ):
     super().__init__()
     self.num_joints = num_joints
-    self.full_state_dim = 13 + 2 * num_joints
-    self.rep_state_dim = rep_state_dim_from_num_joints(num_joints)
-    self.prediction_dim = 6 + num_joints  # [Δv_b(3), Δw_b(3), Δvj(N)]
+    # The robot's widths; with an object, its block (supermimic.scene_object)
+    # follows in each layout.
+    self._full_r = 13 + 2 * num_joints
+    self._rep_r = rep_state_dim_from_num_joints(num_joints)
+    self.robot_rep_dim = self._rep_r
+    self._pred_r = 6 + num_joints  # [Δv_b(3), Δw_b(3), Δvj(N)]
+    self.num_objects = num_objects
+    self.full_state_dim = self._full_r + scene_object.FULL_DIM * num_objects
+    self.rep_state_dim = self._rep_r + scene_object.REP_DIM * num_objects
+    self.prediction_dim = self._pred_r + scene_object.PRED_DIM * num_objects
+    if num_objects:
+      self.LOSS_WEIGHT_CONFIG = {
+        **self.LOSS_WEIGHT_CONFIG,
+        "object_pos": "nominal_error_object_pos",
+        "object_ori": "nominal_error_object_ori",
+        "object_vel": "nominal_error_object_vel",
+        "object_avel": "nominal_error_object_avel",
+      }
     self._default_joint_pos = default_joint_pos
     self.fk: ForwardKinematics  # set by bind
 
@@ -478,13 +514,29 @@ class GenCoordRepresentation(StateRepresentation):
     super().bind(env, sim_context)
     self.fk = env.command_manager.get_term("motion").motion.fk
 
+  def robot_rep(self, rep_state: torch.Tensor) -> torch.Tensor:
+    return rep_state[..., : self._rep_r]
+
+  def _objects(self, x: torch.Tensor, start: int, width: int) -> torch.Tensor:
+    """The object blocks of ``x`` from ``start``, as ``(..., K, width)``."""
+    return x[..., start:].unflatten(-1, (self.num_objects, width))
+
   def represent(self, full_state: torch.Tensor) -> torch.Tensor:
     flat = full_state.reshape(-1, self.full_state_dim)
-    rep = compute_gencoord_state(flat)
+    rep = compute_gencoord_state(flat[:, : self._full_r])
+    if self.num_objects:
+      o = self._objects(flat, self._full_r, scene_object.FULL_DIM)
+      obj = scene_object.object_rep(
+        o[..., 0:3], o[..., 3:7], o[..., 7:10], o[..., 10:13], flat[:, :3], flat[:, 3:7]
+      )
+      rep = torch.cat([rep, obj.flatten(-2)], dim=-1)
     return rep.reshape(*full_state.shape[:-1], -1)
 
   def extract_aux_state(self, full_state: torch.Tensor) -> torch.Tensor:
-    return full_state[..., :7]
+    if not self.num_objects:
+      return full_state[..., :7]
+    obj = self._objects(full_state, self._full_r, scene_object.FULL_DIM)
+    return torch.cat([full_state[..., :7], obj[..., :7].flatten(-2)], dim=-1)
 
   def apply_prediction(
     self,
@@ -505,7 +557,7 @@ class GenCoordRepresentation(StateRepresentation):
     """
     N = self.num_joints
     c = self.substep_coeff
-    _, _, v_b, w_b, qj, vj = decompose_rep_state(curr_rep_state)
+    _, _, v_b, w_b, qj, vj = decompose_rep_state(self.robot_rep(curr_rep_state))
     dv_b = prediction[..., 0:3]
     dw_b = prediction[..., 3:6]
     dvj = prediction[..., 6 : 6 + N]
@@ -535,12 +587,27 @@ class GenCoordRepresentation(StateRepresentation):
       [next_root_pos[..., 2:3], next_g_b, next_v_b, next_w_b, next_qj, next_vj],
       dim=-1,
     )
-    return next_aux, next_rep
+    if not self.num_objects:
+      return next_aux, next_rep
+    obj_aux, obj_rep = scene_object.integrate_object(
+      self._objects(aux_state, 7, scene_object.AUX_DIM),
+      self._objects(curr_rep_state, self._rep_r, scene_object.REP_DIM),
+      self._objects(prediction, self._pred_r, scene_object.PRED_DIM),
+      root_quat,
+      next_root_pos,
+      next_root_quat,
+      c,
+      dt,
+    )
+    return (
+      torch.cat([next_aux, obj_aux.flatten(-2)], -1),
+      torch.cat([next_rep, obj_rep.flatten(-2)], -1),
+    )
 
   def reconstruct_full_state(
     self, aux_state: torch.Tensor, rep_state: torch.Tensor
   ) -> torch.Tensor:
-    z, _, v_b, w_b, qj, vj = decompose_rep_state(rep_state)
+    z, _, v_b, w_b, qj, vj = decompose_rep_state(self.robot_rep(rep_state))
     root_pos = aux_state[..., :3]
     root_quat = aux_state[..., 3:7]
     # Override root Z with rep_state's z
@@ -548,23 +615,41 @@ class GenCoordRepresentation(StateRepresentation):
     v_global = quat_apply(root_quat, v_b)
     w_global = quat_apply(root_quat, w_b)
     parts = [root_pos, root_quat, qj, v_global, w_global, vj]
+    if self.num_objects:
+      aux = self._objects(aux_state, 7, scene_object.AUX_DIM)
+      obj = self._objects(rep_state, self._rep_r, scene_object.REP_DIM)
+      quat = scene_object._per_object(root_quat, aux)
+      twist = [quat_apply(quat, obj[..., 9:12]), quat_apply(quat, obj[..., 12:15])]
+      parts.append(torch.cat([aux, *twist], dim=-1).flatten(-2))
     return torch.cat(parts, dim=-1)
 
   def loss_blocks(
     self, rep_state: torch.Tensor, aux_state: torch.Tensor
   ) -> dict[str, torch.Tensor]:
     # z, g_b and the root twist all follow from the integrated root pose.
-    _, _, _, _, joint_pos, joint_vel = decompose_rep_state(rep_state)
-    return {
+    _, _, _, _, joint_pos, joint_vel = decompose_rep_state(self.robot_rep(rep_state))
+    blocks = {
       **_root_loss_blocks(aux_state),
       "joint_pos": joint_pos,
       "joint_vel": joint_vel,
     }
+    if self.num_objects:
+      # World pose (rotation scaled as in _root_loss_blocks), root-frame twist.
+      aux = self._objects(aux_state, 7, scene_object.AUX_DIM)
+      obj = self._objects(rep_state, self._rep_r, scene_object.REP_DIM)
+      rot = matrix_from_quat(aux[..., 3:7]).flatten(-3)
+      blocks.update(
+        object_pos=aux[..., 0:3].flatten(-2),
+        object_ori=rot * math.sqrt(0.5),
+        object_vel=obj[..., 9:12].flatten(-2),
+        object_avel=obj[..., 12:15].flatten(-2),
+      )
+    return blocks
 
   def world_frame_bodies(
     self, aux_state: torch.Tensor, rep_state: torch.Tensor
   ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    _, _, v_b, w_b, qj, vj = decompose_rep_state(rep_state)
+    _, _, v_b, w_b, qj, vj = decompose_rep_state(self.robot_rep(rep_state))
     root_pos, root_quat = aux_state[..., :3], aux_state[..., 3:7]
     pos, quat, lin_vel, ang_vel = self.fk(
       root_pos,
@@ -577,7 +662,7 @@ class GenCoordRepresentation(StateRepresentation):
     return pos, matrix_from_quat(quat), lin_vel, ang_vel
 
   def joint_state(self, rep_state: torch.Tensor) -> torch.Tensor:
-    _, _, _, _, qj, vj = decompose_rep_state(rep_state)
+    _, _, _, _, qj, vj = decompose_rep_state(self.robot_rep(rep_state))
     return torch.cat([qj, vj], dim=-1)
 
   def compute_wm_obs(
@@ -588,7 +673,7 @@ class GenCoordRepresentation(StateRepresentation):
     sim_ctx: torch.Tensor,
   ) -> torch.Tensor:
     del aux_state, sim_ctx
-    _, g_b, _, w_b, _, _ = decompose_rep_state(rep_state)
+    _, g_b, _, w_b, _, _ = decompose_rep_state(self.robot_rep(rep_state))
     qj, vj = joint_state.chunk(2, dim=-1)
     return torch.cat([g_b, w_b, qj - self._default_joint_pos, vj], dim=-1)
 

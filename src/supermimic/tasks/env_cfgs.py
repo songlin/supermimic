@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import cast
 
 import mjlab.envs.mdp as mdp
 import torch
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
-from mjlab.managers import EventTermCfg, ObservationGroupCfg, ObservationTermCfg
+from mjlab.managers import (
+  EventTermCfg,
+  ObservationGroupCfg,
+  ObservationTermCfg,
+  RewardTermCfg,
+)
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
 from mjlab.tasks.tracking.mdp import MotionCommandCfg
 from mjlab.tasks.tracking.mdp.commands import MotionCommand
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
+from supermimic import scene_object
+from supermimic.contacts import motion_contact_exp, motion_finger_command_exp
 from supermimic.representations import (
   PROPRIO_NOISE_HALF_WIDTHS,
   assemble_anchor_window,
@@ -278,7 +286,70 @@ def gencoord_dex3_banana_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   # Basket boxes and banana spheres on the table add many contacts per world.
   cfg.sim.nconmax = 160
   cfg.sim.njmax = 800
+
+  # Pull the hand bodies' contact points to where the demonstration touched the
+  # banana (supermimic.contacts). Needs a motion file with contacts
+  # (scripts/lerobot_to_motion.py --contacts).
+  cfg.rewards["motion_contact"] = RewardTermCfg(
+    func=motion_contact_exp, weight=1.0, params={"command_name": "motion", "std": 0.05}
+  )
+  # Score the touching hand's finger targets against the reference while the
+  # demonstration grasps: the squeeze (supermimic.contacts). Off by default: it
+  # needs a reference with commanded finger targets (lerobot_to_motion.py
+  # --hand-key action). Enable with --env.rewards.motion-finger-command.weight 1.
+  cfg.rewards["motion_finger_command"] = RewardTermCfg(
+    func=motion_finger_command_exp,
+    weight=0.0,
+    params={"command_name": "motion", "action_name": "joint_pos", "std": 0.2},
+  )
   return cfg
+
+
+def _objects_in_world_model(
+  cfg: ManagerBasedRlEnvCfg, objects: dict[str, str]
+) -> ManagerBasedRlEnvCfg:
+  """Put scene objects ``{entity: recorded name}`` in the world model.
+
+  Their states follow the robot's in ``full_state``, they reset to their
+  recorded poses (moved with the robot when held), and a reward tracks the
+  banana's recorded position (``supermimic.scene_object``). The contact and
+  finger-command terms are off. Needs a motion file with object poses
+  (``lerobot_to_motion.py --contacts``).
+  """
+  motion = cfg.commands["motion"]
+  cfg.commands["motion"] = scene_object.ObjectMotionCommandCfg(
+    **{f.name: getattr(motion, f.name) for f in dataclasses.fields(motion)},
+    object_names=tuple(objects),
+    recorded_objects=tuple(objects.values()),
+  )
+  terms = cfg.observations["full_state"].terms
+  for name in objects:
+    del cfg.events[f"reset_{name}"]  # the command places it
+    terms[f"{scene_object.TERM_PREFIX}{name}"] = ObservationTermCfg(
+      func=scene_object.object_state, params={"asset_cfg": SceneEntityCfg(name)}
+    )
+  cfg.rewards["motion_contact"].weight = 0.0
+  cfg.rewards["motion_object_pos"] = RewardTermCfg(
+    func=scene_object.motion_object_pos_exp,
+    weight=1.0,
+    params={"command_name": "motion", "object_name": "banana", "std": 0.1},
+  )
+  return cfg
+
+
+def gencoord_dex3_banana_object_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """``gencoord_dex3_banana_env_cfg`` with the banana in the world model."""
+  return _objects_in_world_model(
+    gencoord_dex3_banana_env_cfg(play=play), {"banana": "banana_01"}
+  )
+
+
+def gencoord_dex3_banana_objects_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """``gencoord_dex3_banana_env_cfg`` with the basket and banana in the world model."""
+  return _objects_in_world_model(
+    gencoord_dex3_banana_env_cfg(play=play),
+    {"basket": "basket_01", "banana": "banana_01"},
+  )
 
 
 def maxcoord_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:

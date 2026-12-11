@@ -60,6 +60,7 @@ class Dynamics(nn.Module):
     action_offset: torch.Tensor,
     hidden_dims: tuple[int, ...],
     scene_features: nn.Module | None = None,
+    object_features: nn.Module | None = None,
   ):
     super().__init__()
 
@@ -71,6 +72,11 @@ class Dynamics(nn.Module):
     # ``scene_features.py``); ``None`` keeps the model scene-blind.
     self.scene_features = scene_features
     scene_dim = scene_features.output_dim if scene_features is not None else 0
+    # Optional object-contact geometry from the root, joints and object poses
+    # (``scene_object.ObjectFeatures``).
+    self.object_features = object_features
+    if object_features is not None:
+      scene_dim += object_features.output_dim
 
     self.register_buffer("action_scale", action_scale.clone())
     self.register_buffer("action_offset", action_offset.clone())
@@ -100,6 +106,8 @@ class Dynamics(nn.Module):
     parts = [state_norm, action_norm, sim_ctx]
     if self.scene_features is not None:
       parts.append(self.scene_features(aux_state))
+    if self.object_features is not None:
+      parts.append(self.object_features(aux_state, rep_state))
     x = torch.cat(parts, dim=-1)
     with torch.autocast("cuda", torch.bfloat16, enabled=x.is_cuda):
       prediction = self.mlp(x).float()

@@ -13,6 +13,7 @@ import numpy as np
 import torch
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 
+from supermimic import scene_object
 from supermimic.models import Dynamics
 from supermimic.representations import (
   MaxCoordRepresentation,
@@ -168,13 +169,25 @@ class SuperMimicViewerMixin:
         if wm_vis_model.geom_bodyid[geom_id] not in tracked_set:
           wm_vis_model.geom_rgba[geom_id, 3] = 0
     else:
-      # The world model predicts only the robot. Hide every other entity's
-      # geoms (scene objects, terrain): their ghost qpos is zero, which would
-      # draw free objects at the world origin.
+      # The world model predicts the robot and, with a scene object
+      # (supermimic.scene_object), that object. Hide every other entity's geoms
+      # (other objects, terrain): their ghost qpos is zero, which would draw
+      # free objects at the world origin.
+      self._wm_object_q_adr: list[int] = []
       free_joints = np.flatnonzero(wm_vis_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)
       if free_joints.size:
-        robot_root = wm_vis_model.body_rootid[wm_vis_model.jnt_bodyid[free_joints[0]]]
-        other = wm_vis_model.body_rootid[wm_vis_model.geom_bodyid] != robot_root
+        roots = wm_vis_model.body_rootid
+        shown = [roots[wm_vis_model.jnt_bodyid[free_joints[0]]]]
+        motion_cfg = self.env.unwrapped.command_manager.get_term("motion").cfg
+        if getattr(self.representation, "num_objects", 0):
+          # The objects in full_state order (motion_cfg.object_names).
+          for name in motion_cfg.object_names:
+            for j in free_joints:
+              body = wm_vis_model.jnt_bodyid[j]
+              if wm_vis_model.body(body).name.startswith(f"{name}/"):
+                self._wm_object_q_adr.append(int(wm_vis_model.jnt_qposadr[j]))
+                shown.append(roots[body])
+        other = ~np.isin(roots[wm_vis_model.geom_bodyid], shown)
         wm_vis_model.geom_rgba[other, 3] = 0
 
     base_env = self.env.unwrapped
@@ -329,6 +342,13 @@ class SuperMimicViewerMixin:
             joint_state_start : joint_state_start + len(self.joint_q_adr)
           ]
           qpos[self.joint_q_adr] = joint_state.cpu().numpy()
+          q_adrs = getattr(self, "_wm_object_q_adr", [])
+          if q_adrs:
+            # Each object's predicted world pose: the first 7 of its full-state block.
+            blocks = state[-scene_object.FULL_DIM * len(q_adrs) :]
+            blocks = blocks.reshape(len(q_adrs), -1)[:, :7].cpu().numpy()
+            for q, pose in zip(q_adrs, blocks, strict=True):
+              qpos[q : q + 7] = pose
           self.wm_vis_qpos = qpos
 
         self.step_in_rollout += 1

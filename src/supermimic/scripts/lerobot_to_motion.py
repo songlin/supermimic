@@ -23,6 +23,28 @@ for the angular velocity, its end samples repeated.
 
 writes ``<dataset>/motion/chunk-XXX/episode_XXXXXX.npz``; with ``--hands``,
 ``<dataset>/motion_dex3/chunk-XXX/episode_XXXXXX.npz``.
+
+With ``--contacts``, each file also holds the hand-object contacts of the
+episode, read from ``<dataset>/contacts/episode_XXXXXX.npz``, which simple-rsi's
+physics replay writes (frame t is the dataset's row t)::
+
+  ./simple.sh replay rsi/G1WholebodyLocoPnpBananaSonic-v0 \
+    --data-dir data/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0 --episodes 14 \
+    --no-stop-on-success \
+    --contacts-dir data/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/contacts
+
+The added fields (mjlab's motion loader ignores them; ``supermimic.contacts``
+reads them):
+
+- ``object_names (O,)``, ``object_pos_w (T, O, 3)``, ``object_quat_w (T, O, 4)``
+  (wxyz): the scene objects' world poses in the replay.
+- ``contact_object``: the object whose contacts are kept (``--contact-object``).
+- ``contact_body_names (L,)``: the robot bodies that ever touch it.
+- ``contact_mask (T, L)``: whether body l touches it at frame t.
+- ``contact_pos_o (T, L, 3)``: the contact point in the object's frame, the
+  force-weighted mean of body l's contacts (zero without contact).
+- ``contact_pos_b (T, L, 3)``: the same point in body l's frame.
+- ``contact_force (T, L)``: body l's total normal force (N).
 """
 
 from __future__ import annotations
@@ -102,6 +124,10 @@ def main(
   state_key: str = "observation.state",
   pose_key: str = "observation.base_pose",
   hands: bool = False,
+  contacts: bool = False,
+  contact_object: str = "banana_01",
+  hand_key: str | None = None,
+  hand_squeeze: float = 1.0,
 ) -> None:
   """Write one mjlab motion ``.npz`` per episode of ``dataset``.
 
@@ -114,6 +140,16 @@ def main(
     pose_key: Feature holding the root pose as pos xyz + quat wxyz.
     hands: Also write the 14 Dex3 finger joints (43 joints, for
       ``SuperMimic-GenCoord-G1-Dex3``) instead of the 29 body joints.
+    contacts: Also write the object poses and the robot's contacts with
+      ``contact_object``, from ``<dataset>/contacts/episode_XXXXXX.npz``.
+    contact_object: The object (MuJoCo body name) whose contacts are kept.
+    hand_key: Take the 14 Dex3 finger joints from this feature instead of
+      ``state_key`` (with ``hands``). ``action`` holds the commanded finger
+      targets: equal to the measured joints while the hand is free, but closed
+      past the object while it grasps, which is what squeezes the object.
+    hand_squeeze: With ``hand_key``, scale the commanded fingers' offset from
+      the measured ones: ``state + hand_squeeze * (command - state)``. Above 1
+      grips harder than the demonstration; the free hand is unchanged.
   """
   joints = G1_DEX3_JOINTS if hands else G1_JOINTS
   info = json.loads((dataset / "meta" / "info.json").read_text())
@@ -121,7 +157,14 @@ def main(
   dt = 1.0 / fps
   chunk_size = int(info["chunks_size"])
   features = info["features"]
-  joint_cols = _columns(features[state_key]["names"], joints, state_key)
+  hand_joints = [j for j in joints if "_hand_" in j] if hand_key else []
+  if hand_key and not hands:
+    raise ValueError("hand_key needs hands")
+  body_joints = [j for j in joints if j not in hand_joints]
+  joint_cols = _columns(features[state_key]["names"], body_joints, state_key)
+  hand_cols = (
+    _columns(features[hand_key]["names"], hand_joints, hand_key) if hand_key else []
+  )
   pose_cols = _columns(features[pose_key]["names"], POSE_FIELDS, pose_key)
   out_root = output_dir or dataset / ("motion_dex3" if hands else "motion")
   ids = episodes if episodes is not None else range(int(info["total_episodes"]))
@@ -129,7 +172,8 @@ def main(
   for ep in ids:
     chunk = ep // chunk_size
     src = dataset / info["data_path"].format(episode_chunk=chunk, episode_index=ep)
-    table = pq.read_table(src, columns=[state_key, pose_key, "frame_index"])
+    keys = [state_key, pose_key, "frame_index"] + ([hand_key] if hand_key else [])
+    table = pq.read_table(src, columns=keys)
     frames = table["frame_index"].to_numpy()
     if not np.array_equal(frames, np.arange(len(frames))):
       raise ValueError(f"{src}: frame_index is not 0..{len(frames) - 1}")
@@ -140,7 +184,16 @@ def main(
 
     root_pos = pose[:, :3]
     root_quat = _continuous(pose[:, 3:7])
-    joint_pos = state[:, joint_cols]
+    joint_pos = np.empty((len(frames), len(joints)))
+    body_idx = [joints.index(j) for j in body_joints]
+    joint_pos[:, body_idx] = state[:, joint_cols]
+    if hand_key:
+      hand = np.stack(table[hand_key].to_numpy(zero_copy_only=False))[:, hand_cols]
+      measured = state[
+        :, _columns(features[state_key]["names"], hand_joints, state_key)
+      ]
+      hand = measured + hand_squeeze * (hand - measured)
+      joint_pos[:, [joints.index(j) for j in hand_joints]] = hand
     arrays = {
       "root_pos_w": root_pos,
       "root_quat_w": root_quat,
@@ -150,6 +203,12 @@ def main(
       "joint_vel": np.gradient(joint_pos, dt, axis=0),
     }
 
+    extra: dict[str, np.ndarray] = {}
+    if contacts:
+      extra = _contact_fields(
+        dataset / "contacts" / f"episode_{ep:06d}.npz", len(frames), contact_object
+      )
+
     dst = out_root / f"chunk-{chunk:03d}" / f"episode_{ep:06d}.npz"
     dst.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
@@ -157,8 +216,59 @@ def main(
       fps=np.array([fps]),
       joint_names=np.array(joints),
       **{k: v.astype(np.float32) for k, v in arrays.items()},
+      **extra,
     )
-    print(f"episode {ep}: {len(frames)} frames @ {fps:g} Hz -> {dst}")
+    note = ""
+    if contacts:
+      touching = extra["contact_mask"].any(1)
+      note = (
+        f", {int(touching.sum())} frames in contact with {contact_object} "
+        f"({', '.join(extra['contact_body_names'])})"
+      )
+    print(f"episode {ep}: {len(frames)} frames @ {fps:g} Hz{note} -> {dst}")
+
+
+def _contact_fields(path: Path, num_frames: int, obj: str) -> dict[str, np.ndarray]:
+  """The motion-file contact fields from a replay's contact file (see the module doc)."""
+  if not path.exists():
+    raise FileNotFoundError(f"{path}: replay the episode with --contacts-dir first")
+  src = np.load(path)
+  names = [str(n) for n in src["object_names"]]
+  if obj not in names:
+    raise KeyError(f"{path}: no object {obj!r}; objects are {names}")
+  if src["object_pos_w"].shape[0] != num_frames:
+    raise ValueError(
+      f"{path}: {src['object_pos_w'].shape[0]} frames, the episode has {num_frames} "
+      "(replay with --no-stop-on-success)"
+    )
+  keep = src["object"] == names.index(obj)
+  frame, body, force = src["frame"][keep], src["robot_body"][keep], src["force"][keep]
+  pos_o, pos_b = src["pos_obj"][keep], src["pos_link"][keep]
+  bodies = sorted(set(body.tolist()))
+  col = {b: i for i, b in enumerate(bodies)}
+  weight = np.zeros((num_frames, len(bodies)))
+  sum_o = np.zeros((num_frames, len(bodies), 3))
+  sum_b = np.zeros((num_frames, len(bodies), 3))
+  for t, b, f, po, pb in zip(frame, body, force, pos_o, pos_b, strict=True):
+    weight[t, col[b]] += f
+    sum_o[t, col[b]] += f * po
+    sum_b[t, col[b]] += f * pb
+  mask = weight > 0
+  denom = np.where(mask, weight, 1.0)[..., None]
+  quat = np.stack(
+    [_continuous(src["object_quat_w"][:, k]) for k in range(len(names))], 1
+  )
+  return {
+    "object_names": np.array(names),
+    "object_pos_w": src["object_pos_w"].astype(np.float32),
+    "object_quat_w": quat.astype(np.float32),
+    "contact_object": np.array(obj),
+    "contact_body_names": np.array(bodies),
+    "contact_mask": mask,
+    "contact_pos_o": (sum_o / denom).astype(np.float32),
+    "contact_pos_b": (sum_b / denom).astype(np.float32),
+    "contact_force": weight.astype(np.float32),
+  }
 
 
 if __name__ == "__main__":

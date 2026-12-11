@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import torch
 from tensordict import TensorDict
 
+from supermimic.scene_object import object_pos_reward
 from supermimic.tasks.task_spec import TaskSpec, build_actor_obs_td
 
 if TYPE_CHECKING:
@@ -54,6 +55,35 @@ class WorldModelEnv:
     motion_cmd = env.unwrapped.command_manager.get_term("motion")
     self.motion = motion_cmd.motion
     self._anchor_index = motion_cmd.motion_anchor_body_index
+
+    # The hand-object contact term (supermimic.contacts), when the task has it
+    # with a non-zero weight; the finger-command term likewise.
+    self._contact = self._finger = None
+    contact_cfg = env.cfg.rewards.get("motion_contact")
+    finger_cfg = env.cfg.rewards.get("motion_finger_command")
+    if any(c is not None and c.weight != 0.0 for c in (contact_cfg, finger_cfg)):
+      from supermimic.contacts import contact_reference
+
+      ref = contact_reference(env.unwrapped)
+      if contact_cfg is not None and contact_cfg.weight != 0.0:
+        self._contact = ref
+        self._contact_scale = env.unwrapped.step_dt * contact_cfg.weight
+        self._contact_std = contact_cfg.params["std"]
+      if finger_cfg is not None and finger_cfg.weight != 0.0:
+        self._finger = ref
+        self._finger_scale = env.unwrapped.step_dt * finger_cfg.weight
+        self._finger_std = finger_cfg.params["std"]
+
+    # A scene object's position term (supermimic.scene_object), on its
+    # predicted position.
+    self._object_ref = None
+    object_cfg = env.cfg.rewards.get("motion_object_pos")
+    if object_cfg is not None and object_cfg.weight != 0.0:
+      k = motion_cmd.object_index(object_cfg.params["object_name"])
+      self._object_ref = motion_cmd.object_pos[:, k]
+      self._object_aux = slice(7 + 7 * k, 10 + 7 * k)  # its aux position
+      self._object_scale = env.unwrapped.step_dt * object_cfg.weight
+      self._object_std = object_cfg.params["std"]
 
     if termination_softness <= 0.0:
       raise ValueError(
@@ -99,6 +129,23 @@ class WorldModelEnv:
       self.last_actions,
       *self._ref_body_state,
     )
+    if self._contact is not None:
+      rewards = rewards + self._contact_scale * self._contact.wm_reward(
+        self.aux_state,
+        self.representation.robot_rep(self.rep_state),
+        self.motion_times,
+        self._contact_std,
+      )
+    if self._finger is not None:
+      rewards = rewards + self._finger_scale * self._finger.finger_reward(
+        self.dynamics.proc(actions), self.motion_times, self._finger_std
+      )
+    if self._object_ref is not None:
+      rewards = rewards + self._object_scale * object_pos_reward(
+        self.aux_state[..., self._object_aux],
+        self._object_ref[self.motion_times],
+        self._object_std,
+      )
     self.last_actions = actions
 
     self._compute_commands()

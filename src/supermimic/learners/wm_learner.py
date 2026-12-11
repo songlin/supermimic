@@ -42,6 +42,12 @@ class WorldModelLearnerCfg:
   nominal_error_body_vel: float = 1.0
   nominal_error_body_avel: float = 3.14
 
+  # Loss Weights — a scene object (supermimic.scene_object): world pose, root-frame twist
+  nominal_error_object_pos: float = 0.01
+  nominal_error_object_ori: float = 0.05
+  nominal_error_object_vel: float = 0.1
+  nominal_error_object_avel: float = 0.5
+
 
 class WorldModelLearner:
   """Trainer for World Model (Supervised)."""

@@ -13,6 +13,7 @@ import tyro
 import wandb
 from tensordict import TensorDict
 
+from supermimic import scene_object
 from supermimic.envs.world_model_env import WorldModelEnv, sample_start
 from supermimic.learners.policy_learner import (
   ActorCriticPolicyLearner,
@@ -69,6 +70,10 @@ class SuperMimicRunnerCfg:
   """Name suffix of a fixed box geom (e.g. ``table_collision_0``). When set, the
   dynamics also takes the root's pose relative to this box, so it can
   predict contacts with it (``scene_features.py``). ``None``: scene-blind."""
+  object_features: bool = False
+  """With scene objects in the state and ``scene_obstacle_geom`` set, also give
+  the dynamics the hand bodies in each object's frame, each object's pose on the
+  table and the objects relative to each other (``scene_object.ObjectFeatures``)."""
   wm: WorldModelLearnerCfg = field(default_factory=WorldModelLearnerCfg)
   max_iterations: int = 1000000
   replay_ratio: int = 16
@@ -142,6 +147,8 @@ def build_world_model(
   )
 
   default_joint_pos = env.unwrapped.scene["robot"].data.default_joint_pos[0].to(device)
+  full_state_terms = env.unwrapped.cfg.observations["full_state"].terms
+  object_names = scene_object.object_names_in(full_state_terms)
   representation = create_representation(
     cfg.representation,
     num_full_state,
@@ -150,6 +157,7 @@ def build_world_model(
     env.unwrapped.cfg.decimation,
     default_joint_pos,
     actor_obs_mode=cfg.actor_obs,
+    num_objects=len(object_names),
   ).to(device)
 
   representation.bind(env.unwrapped, sim_context)
@@ -157,7 +165,7 @@ def build_world_model(
   print(
     f"[INFO] Representation: {cfg.representation} "
     f"(full={representation.full_state_dim}, rep={representation.rep_state_dim}, "
-    f"pred={representation.prediction_dim})"
+    f"pred={representation.prediction_dim}, objects={object_names})"
   )
 
   action_scale, action_offset = extract_action_scale_offset(env)
@@ -166,6 +174,14 @@ def build_world_model(
     scene_features = BoxObstacleFeatures.from_env(
       env.unwrapped, cfg.scene_obstacle_geom
     )
+  object_features = None
+  if cfg.object_features:
+    if scene_features is None or not object_names:
+      raise ValueError("object_features needs scene objects and scene_obstacle_geom")
+    object_features = scene_object.ObjectFeatures.from_env(
+      env.unwrapped, scene_features, len(object_names), representation.robot_rep_dim
+    )
+    print(f"[INFO] Object features: {object_features.output_dim} dim")
   dynamics = Dynamics(
     representation,
     num_actions,
@@ -174,6 +190,7 @@ def build_world_model(
     action_offset,
     hidden_dims=cfg.dynamics_hidden_dims,
     scene_features=scene_features,
+    object_features=object_features,
   ).to(device)
 
   return WorldModel(

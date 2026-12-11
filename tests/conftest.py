@@ -154,6 +154,8 @@ def make_mock_command_env() -> MagicMock:
   term = env.unwrapped.command_manager.get_term.return_value
   term.motion = make_mock_motion()
   term.motion_anchor_body_index = ANCHOR_BODY_INDEX
+  # No reward terms beyond the analytic tracking reward.
+  env.cfg.rewards = {}
   env.cfg.terminations = {
     "anchor_pos": MagicMock(params={"threshold": ANCHOR_POS_THRESHOLD}),
     "anchor_ori": MagicMock(params={"threshold": ANCHOR_ORI_THRESHOLD}),

@@ -43,6 +43,34 @@
       "justMyCode": false
     },
     {
+      "name": "Train: SuperMimic-GenCoord-G1-Dex3-Banana-Objects-all",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/supermimic/scripts/train.py",
+      "args": [
+        "SuperMimic-GenCoord-G1-Dex3-Banana-Objects",
+        "--motion-file",
+        "/hfm/data/simple/rsi/teleop_wbc/G1WholebodyLocoPnpBananaSonic-v0/motion_dex3_action/chunk-000/episode_000014.npz",
+        "--runner.scene-obstacle-geom",
+        "table_collision_0",
+        "--runner.object-features",
+        "True",
+        "--runner.wm.nominal-error-object-avel",
+        "3.14",
+        "--env.rewards.motion-contact.weight",
+        "1",
+        "--runner.run-name",
+        "banana_ep14_dex3_objfeat"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "7"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
       "name": "Play: SuperMimic-GenCoord-G1-Dex3-Banana (GPU 2, viser)",
       "type": "debugpy",
       "request": "launch",
